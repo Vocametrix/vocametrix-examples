@@ -11,6 +11,10 @@
  * Usage:
  *   node 07-phoneme-detection.js path/to/audio.wav
  *   node 07-phoneme-detection.js audio.wav --language et-EE
+ *   node 07-phoneme-detection.js audio.wav --model baseline
+ *
+ * French model: logatome-adultes-champion by default (logatomes and isolated
+ * syllables, adult speakers); --model baseline for continuous speech.
  */
 
 import fs from 'fs';
@@ -32,12 +36,13 @@ async function assignFileId(audioPath) {
   return (await res.json()).fileId;
 }
 
-async function detectPhoneme(audioPath, language = 'fr-FR') {
+async function detectPhoneme(audioPath, language = 'fr-FR', model = 'logatome-adultes-champion') {
   const fileId = await assignFileId(audioPath);
   const res = await fetch(`${BASE_URL}/api/analyze-phonemes-live`, {
     method: 'POST',
     headers: { 'X-API-Key': API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fileId, language }),
+    // Without "model" the server uses its baseline model.
+    body: JSON.stringify({ fileId, language, ...(model !== 'baseline' && { model }) }),
   });
   if (!res.ok) throw new Error(`analyze-phonemes-live failed: ${await res.text()}`);
   return res.json();
@@ -62,11 +67,13 @@ function printResults(results) {
 
 const args = process.argv.slice(2);
 if (args.length === 0) {
-  console.error('Usage: node 07-phoneme-detection.js <audio.wav> [--language fr|et]');
+  console.error('Usage: node 07-phoneme-detection.js <audio.wav> [--language fr-FR|et-EE] [--model logatome-adultes-champion|baseline]');
   process.exit(1);
 }
 const audioPath = args[0];
 const langIdx = args.indexOf('--language');
 const language = langIdx !== -1 ? args[langIdx + 1] : 'fr-FR';
+const modelIdx = args.indexOf('--model');
+const model = modelIdx !== -1 ? args[modelIdx + 1] : 'logatome-adultes-champion';
 
-detectPhoneme(audioPath, language).then(printResults).catch(err => { console.error(err.message); process.exit(1); });
+detectPhoneme(audioPath, language, model).then(printResults).catch(err => { console.error(err.message); process.exit(1); });

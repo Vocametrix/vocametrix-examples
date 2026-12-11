@@ -12,7 +12,11 @@ Auth: X-API-Key header
 
 Usage:
     python 07_phoneme_detection.py path/to/audio.wav
-    python 07_phoneme_detection.py path/to/audio.wav --language et
+    python 07_phoneme_detection.py path/to/audio.wav --language et-EE
+    python 07_phoneme_detection.py path/to/audio.wav --model baseline
+
+French model: logatome-adultes-champion by default (logatomes and isolated
+syllables, adult speakers); --model baseline for continuous speech.
 """
 
 import os
@@ -37,12 +41,16 @@ def assign_file_id(audio_path: str) -> str:
     return r.json()['fileId']
 
 
-def detect_phoneme(audio_path: str, language: str = 'fr-FR') -> dict:
+def detect_phoneme(audio_path: str, language: str = 'fr-FR',
+                   model: str = 'logatome-adultes-champion') -> dict:
     file_id = assign_file_id(audio_path)
+    body = {'fileId': file_id, 'language': language}
+    if model != 'baseline':  # without "model" the server uses its baseline model
+        body['model'] = model
     r = requests.post(
         f'{BASE_URL}/api/analyze-phonemes-live',
         headers=HEADERS,
-        json={'fileId': file_id, 'language': language},
+        json=body,
     )
     r.raise_for_status()
     return r.json()
@@ -72,7 +80,10 @@ if __name__ == '__main__':
     parser.add_argument('audio', help='Path to WAV file')
     parser.add_argument('--language', default='fr-FR', choices=['fr-FR', 'et-EE'],
                         help='Language code: fr-FR (French) or et-EE (Estonian)')
+    parser.add_argument('--model', default='logatome-adultes-champion',
+                        choices=['logatome-adultes-champion', 'baseline'],
+                        help='French model: logatome-adultes-champion (default) or baseline (continuous speech)')
     args = parser.parse_args()
 
-    results = detect_phoneme(args.audio, args.language)
+    results = detect_phoneme(args.audio, args.language, args.model)
     print_results(results)
